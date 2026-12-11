@@ -1,0 +1,45 @@
+/* arquivo de estilização */
+
+/* ! arquivo de comfiguração */
+:root {
+  --primary-color: #835500;
+  --secondary-color: #7a5828;
+  --tertiary-color: #00658a;
+  --surface-color: #FAEBDD;
+  --white-color: #FFFFFF;
+  --dark-color: #0D0B09;  
+}
+
+.divLoginBg{
+    background-color: var(--surface-color);
+}
+
+.cardBG{
+    background-color: var(--dark-color) !important;
+}
+
+/* imagem logo da página de login */
+.imgLogoLogin{
+    width: 250px;
+    border-radius: 5%;
+    margin: 0 auto !important;
+}
+
+/* titulo card da imagem logo do login */
+.titleCardIMG, .pCardIMG{
+    color: var(--white-color);
+   
+}
+
+/* ? estilo do botão de entrar no sistema */
+.colorBTN{
+    background-color: var(--primary-color) !important;
+    color: var(--white-color);
+    font-weight: 600;
+    transition: 0.3s ease-in-out;
+}
+
+.colorBTN:hover{
+    color: #FFFFFF;
+    opacity: 0.8;
+}
