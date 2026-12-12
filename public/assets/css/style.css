@@ -10,7 +10,7 @@
   --dark-color: #0D0B09;  
 }
 
-.divLoginBg{
+.bgColor{
     background-color: var(--surface-color);
 }
 
@@ -42,4 +42,45 @@
 .colorBTN:hover{
     color: #FFFFFF;
     opacity: 0.8;
+}
+
+/* * estilo da navbar */
+
+.navbar-custom{
+    background-color: var(--dark-color) !important;
+    & a{
+        color: var(--white-color);
+        font-weight: 600;
+    }
+}
+
+/* estilo do button de cadastrar reserva */
+
+.button-reserva{
+    background-color: var(--primary-color) !important;
+    color: var(--white-color) ;
+}
+
+.button-reserva:hover{
+    color: var(--white-color);
+}
+
+/* titulo dos cards */
+.title-card{
+    font-weight: 600 !important;
+}
+
+/* cor do icone */
+.bi-calendar, .bi-bell, .bi-person-check-fill, .bi-calendar-x{
+    color: var(--primary-color);
+}
+
+/* numero do card */
+.number-card{
+    font-weight: 500 !important;
+}
+
+/* cor dos cads */
+.card{
+    background-color: var(--surface-color) !;
 }

@@ -12,7 +12,7 @@ include("../views/layout/header.php");
 ?>
 
 <!-- div que ocupa todo o espaço da tela -->
-<main class="divLoginBg">
+<main class="bgColor">
     <div class="container min-vh-100 d-flex align-items-center justify-content-center">
         <div class="row h-100 d-flex justify-content-center g-4 w-100">
 
