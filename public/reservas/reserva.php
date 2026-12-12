@@ -97,7 +97,7 @@ try {
 
                 <h2>Painel de Reservas</h2>
                 <div class="button-painel ">
-                    <a href="#" class="btn btn-light"><i class="bi bi-qr-code-scan"></i> Check-In</a>
+                    <a href="../checkin.php" class="btn btn-light"><i class="bi bi-qr-code-scan"></i> Check-In</a>
 
                     <!-- Button trigger modal -->
                     <button type="button" class="btn button-reserva" data-bs-toggle="modal" data-bs-target="#staticBackdrop">
