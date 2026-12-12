@@ -1,7 +1,9 @@
 <?php
 // arquivo de importação da inicialização do sistema
 require_once __DIR__ . "/../../src/config/init.php";
+require_once __DIR__ . "/../../src/config/flash.php";
 // cabeçalho da página
+
 include("../../views/layout/header.php");
 include("../../views/layout/navbar.php");
 
@@ -29,6 +31,14 @@ try {
 }
 ?>
 
+<?php $flash = getFlash(); ?>
+
+<?php if ($flash): ?>
+    <div class="alert alert-<?= $flash['tipo'] ?> alert-dismissible fade show" role="alert">
+        <?= $flash['mensagem'] ?>
+    </div>
+<?php endif; ?>
+
 <body class="bgColor">
     <!-- conteudo principal da página -->
     <main class="container ">
@@ -43,12 +53,39 @@ try {
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div class="modal-body">
-                        ...
+                        <form method="POST" action="nova.php">
+                            <div class="mb-3">
+                                <label for="cliente" class="form-label">Cliente</label>
+                                <input type="text" class="form-control" id="cliente" aria-describedby="emailHelp" name="reservista" required>
+
+                            </div>
+                            <div class="mb-3">
+                                <label for="telefone" class="form-label">WhatsApp</label>
+                                <input type="tel" class="form-control" id="telefone" name="telefone" required>
+                            </div>
+                            <div class="mb-3 d-flex gap-1">
+                                <div class="date-form w-50">
+                                    <label for="data" class="form-label">Data:</label>
+                                    <input type="date" class="form-control" id="data" name="data_reserva" required>
+                                </div>
+
+                                <div class="time-form w-50">
+                                    <label for="horario" class="form-label">Horario:</label>
+                                    <input type="time" class="form-control" id="horario" name="horario" required>
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label for="pessoas" class="form-label">Pessoas:</label>
+                                <input type="number" class="form-control" id="pessoas" name="quantidade_pessoas" required>
+                            </div>
+
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+                                <button type="submit" class="btn btn-primary">Cadastrar Reserva</button>
+                            </div>
+                        </form>
                     </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
-                        <button type="button" class="btn btn-primary">Cadastrar Reserva</button>
-                    </div>
+
                 </div>
             </div>
         </div>
@@ -159,7 +196,7 @@ try {
                     <tbody>
                         <?php foreach ($reservas as $r) : ?>
                             <tr>
-                                <td><?= $r['id'] ?></td>
+                                <td><?= sprintf("#ZN-%04d", $r['id']) ?></td>
                                 <td><?= htmlspecialchars($r['reservista']) ?></td>
                                 <td><?= htmlspecialchars($r['telefone']) ?></td>
                                 <td><?= date('d/m/y', strtotime($r['data_reserva'])) ?></td>
@@ -181,6 +218,6 @@ try {
     </main>
 </body>
 
-<?php 
-    include ("../../views/layout/footer.php")
+<?php
+include("../../views/layout/footer.php")
 ?>
