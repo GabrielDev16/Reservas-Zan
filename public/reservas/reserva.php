@@ -117,7 +117,7 @@ try {
                             <span class="title-card">Reservas Hoje</span>
                             <i class="bi bi-calendar"></i>
                         </div>
-                        <h3 class="number-card">24</h3>
+                        <h3 class="number-card"></h3>
                     </div>
                 </div>
             </div>
@@ -130,7 +130,7 @@ try {
                             <span class="title-card">Aviso 30 min antes</span>
                             <i class="bi bi-bell"></i>
                         </div>
-                        <h3 class="number-card">4</h3>
+                        <h3 class="number-card"></h3>
                     </div>
                 </div>
 
@@ -144,7 +144,7 @@ try {
                             <span class="title-card">Check-In Realizado</span>
                             <i class="bi bi-person-check-fill"></i>
                         </div>
-                        <h3 class="number-card">8</h3>
+                        <h3 class="number-card"></h3>
                     </div>
                 </div>
 
@@ -158,7 +158,7 @@ try {
                             <span class="title-card">Canceladas</span>
                             <i class="bi bi-calendar-x"></i>
                         </div>
-                        <h3 class="number-card">2</h3>
+                        <h3 class="number-card"></h3>
                     </div>
                 </div>
 
@@ -172,7 +172,7 @@ try {
             </div>
 
         <?php elseif (empty($reservas)): ?>
-            <div class="alert alert-info">
+            <div class="alert alert-info mt-4" role="alert">
                 Nenhuma Reserva Cadastrada
             </div>
 
