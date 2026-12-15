@@ -44,7 +44,7 @@ try {
     <main class="container ">
 
 
-        <!-- Modal -->
+        <!-- Modal criar reserva -->
         <div class="modal fade" id="staticBackdrop" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="staticBackdropLabel" aria-hidden="true">
             <div class="modal-dialog">
                 <div class="modal-content">
@@ -89,6 +89,8 @@ try {
                 </div>
             </div>
         </div>
+
+
 
 
         <!-- linha do cabeçalho -->
@@ -165,6 +167,9 @@ try {
             </div>
         </div>
 
+
+
+
         <!-- mensagem de erro ao carregar a tabela -->
         <?php if ($error): ?>
             <div class="alert alert-danger" role="alert">
@@ -204,7 +209,7 @@ try {
                                 <td><?= $r['quantidade_pessoas'] ?> Pessoas</td>
                                 <td>
                                     <div class="button-painel ">
-                                        <a href="#" class="btn btn-light"> Editar</a>
+                                        <button class="btn btn-light" type="button" data-bs-toggle="modal" data-bs-target="#editarReserva" data-id="<?= $r['id'] ?>"> Editar</button>
                                         <a href="#" class="btn button-reserva">Comanda</a>
                                     </div>
                                 </td>
@@ -215,6 +220,58 @@ try {
             </div>
 
         <?php endif; ?>
+
+        <!-- modal de edição da reserva -->
+        <?php foreach($reservas as $r):?>
+        <div class="modal fade" id="editarReserva" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="editarReservaLabel" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h1 class="modal-title fs-5" id="editarReservaLabel">Editar Reserva</h1>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <form method="POST" action="atualizar.php">
+                            <!-- id da reserva -->
+                            <input type="hidden" value="<?= $r['id'] ?>" name="id">
+
+                            <div class="mb-3">
+                                <label for="edit-cliente" class="form-label">Cliente</label>
+                                <input type="text" class="form-control" id="edit-cliente" aria-describedby="emailHelp" name="reservista" required value="<?= htmlspecialchars($r['reservista']) ?>">
+
+                            </div>
+                            <div class="mb-3">
+                                <label for="edit-telefone" class="form-label">WhatsApp</label>
+                                <input type="tel" class="form-control" id="edit-telefone" name="telefone" required value="<?= htmlspecialchars($r['telefone']) ?>">
+                            </div>
+                            <div class="mb-3 d-flex gap-1">
+                                <div class="date-form w-50">
+                                    <label for="edit-data" class="form-label">Data:</label>
+                                    <input type="date" class="form-control" id="edit-data" name="data_reserva" required value="<?= htmlspecialchars($r['data_reserva']) ?>">
+                                </div>
+
+                                <div class="time-form w-50">
+                                    <label for="edit-horario" class="form-label">Horario:</label>
+                                    <input type="time" class="form-control" id="edit-horario" name="horario" required value="<?= substr($r['horario'], 0, 5) ?>">
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label for="edit-pessoas" class="form-label">Pessoas:</label>
+                                <input type="number" class="form-control" id="edit-pessoas" name="quantidade_pessoas" required value="<?= htmlspecialchars($r['quantidade_pessoas']) ?>">
+                            </div>
+
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+                                <button type="submit" class="btn btn-primary">Salvar Alterações</button>
+                            </div>
+                        </form>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+        <?php endforeach;?>
+
     </main>
 </body>
 
