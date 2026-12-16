@@ -1,120 +1,117 @@
 <?php
-// arquivo de importação da inicialização do sistema
 require_once __DIR__ . "/../src/config/init.php";
-// cabeçalho da página
-include("../views/layout/header.php");
 
-// guarda o e-mail vindo do cadastro (se existir) e limpa da sessão para não repetir
-$emailPreenchido = $_SESSION['email_login'] ?? '';
+// já está logado? vai direto para o painel
+if (usuarioLogado()) {
+    redirecionar('public/reservas/reserva.php');
+}
+
+$email = '';
+
+// ---------- processamento do formulário ----------
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    exigirCsrf();
+
+    $email = trim($_POST['email'] ?? '');
+    $senha = $_POST['senha'] ?? '';
+
+    if ($email === '' || $senha === '') {
+        setFlash('danger', 'Preencha e-mail e senha.');
+    } else {
+        try {
+            $stmt = $pdo->prepare("SELECT id, nome, senha FROM usuarios WHERE email = ?");
+            $stmt->execute([$email]);
+            $usuario = $stmt->fetch();
+
+            // mesma mensagem para e-mail inexistente ou senha errada:
+            // assim ninguém descobre quais e-mails estão cadastrados
+            if ($usuario && password_verify($senha, $usuario['senha'])) {
+                // troca o ID da sessão para evitar roubo de sessão
+                session_regenerate_id(true);
+                $_SESSION['usuario_id'] = (int) $usuario['id'];
+                $_SESSION['usuario_nome'] = $usuario['nome'];
+
+                setFlash('success', 'Bem-vindo, ' . explode(' ', $usuario['nome'])[0] . '!');
+                redirecionar('public/reservas/reserva.php');
+            }
+
+            sleep(1); // atrasa quem tenta adivinhar senhas
+            setFlash('danger', 'E-mail ou senha incorretos.');
+        } catch (PDOException $e) {
+            error_log($e->getMessage());
+            setFlash('danger', 'Não foi possível fazer login agora. Tente novamente.');
+        }
+    }
+}
+
+// se ainda não existe nenhum usuário, mostra o link para criar o primeiro
+$semUsuarios = (int) $pdo->query("SELECT COUNT(*) FROM usuarios")->fetchColumn() === 0;
+$email = $email ?: ($_SESSION['email_login'] ?? '');
 unset($_SESSION['email_login']);
 
-// guarda a mensagem de sucesso e limpa da sessão para o toast aparecer só uma vez
-$mensagemSucesso = $_SESSION['sucesso_cadastro'] ?? '';
-unset($_SESSION['sucesso_cadastro']);
+$titulo = 'Entrar';
+$semMenu = true;
+include __DIR__ . "/../views/layout/header.php";
 ?>
 
-<!-- div que ocupa todo o espaço da tela -->
-<main class="bgColor">
-    <div class="container min-vh-100 d-flex align-items-center justify-content-center">
-        <div class="row h-100 d-flex justify-content-center g-4 w-100">
+<main class="auth-wrap">
+    <div class="auth-card">
+        <!-- lado da marca (no celular vira só um cabeçalho compacto) -->
+        <section class="auth-marca">
+            <img src="<?= url('public/assets/img/logonamesa.jpeg') ?>" alt="Logo NaMesa" class="auth-logo">
+            <div>
+                <h1 class="h4 mb-1">Gestão de reservas</h1>
+                <p class="mb-0 d-none d-md-block">
+                    Organize as reservas do dia, faça o check-in na recepção
+                    e imprima a comanda na hora.
+                </p>
+            </div>
+        </section>
 
-            <!-- coluna de apresentação -->
-            <div class="col-12 col-md-5 cardLogo">
-                <div class="card bg-dark h-100 cardBG">
-                    <div class="card-body w-100 d-flex justify-content-center flex-column text-center">
-                        <img class="imgLogoLogin" src="<?php echo BASE_URL ?>public/assets/img/logonamesa.jpeg" alt="Logo do sistema">
+        <!-- formulário -->
+        <section class="auth-form">
+            <h2 class="h4 mb-1">Acesse sua conta</h2>
+            <p class="text-body-secondary mb-4">Entre para gerenciar reservas, check-in e comandas.</p>
 
-                        <h2 class="titleCardIMG">Gestão de reservas</h2>
+            <form method="POST" action="" novalidate class="needs-validation">
+                <?= csrfCampo() ?>
 
-                        <p class="pCardIMG">
-                            Organize agendamentos, imprima comandas na
-                            hora, envie confirmações automáticas 30
-                            minutos antes e agilize o check-in na recepção.
-                        </p>
+                <div class="mb-3">
+                    <label for="email" class="form-label">E-mail</label>
+                    <input type="email" class="form-control form-control-lg" id="email" name="email" required
+                        autocomplete="username" autofocus value="<?= e($email) ?>">
+                    <div class="invalid-feedback">Informe um e-mail válido.</div>
+                </div>
+
+                <div class="mb-4">
+                    <label for="senha" class="form-label">Senha</label>
+                    <div class="input-group">
+                        <input type="password" class="form-control form-control-lg" id="senha" name="senha" required
+                            autocomplete="current-password">
+                        <button class="btn btn-outline-secondary" type="button" data-mostrar-senha="#senha" aria-label="Mostrar senha">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                        <div class="invalid-feedback">Informe a senha.</div>
                     </div>
                 </div>
-            </div>
 
-            <!-- coluna do formulário de login -->
-            <div class="col-12 col-md-5">
-                <div class="card h-100">
-                    <div class="card-body">
-                        <form method="POST" action="<?php echo BASE_URL ?>src/models/login_valida.php">
+                <button type="submit" class="btn btn-primary btn-lg w-100">
+                    <i class="bi bi-box-arrow-in-right"></i> Entrar
+                </button>
+            </form>
 
-                            <h4>Acesse Sua Conta</h4>
-                            <p>Entre para gerenciar reservas, comandas e check-in.</p>
-
-                            <div class="mb-3">
-                                <label for="email" class="form-label">Email:</label>
-                                <!-- o e-mail vem preenchido se o usuário acabou de se cadastrar -->
-                                <input type="email" class="form-control" id="email" name="email" required
-                                       value="<?= htmlspecialchars($emailPreenchido, ENT_QUOTES, 'UTF-8') ?>">
-                            </div>
-
-                            <div class="mb-3">
-                                <label for="senha" class="form-label">Senha:</label>
-                                <input type="password" class="form-control" id="senha" name="senha" required>
-                            </div>
-
-                            <div class="mb-3 d-flex justify-content-between align-items-center">
-                                <div class="form-check mb-0">
-                                    <input type="checkbox" class="form-check-input" id="manterConectado">
-                                    <label class="form-check-label" for="manterConectado">Manter conectado</label>
-                                </div>
-
-                                <a href="#" class="text-decoration-none">Esqueci a senha</a>
-                            </div>
-
-                            <div class="row">
-                                <div class="col-md-6">
-                                    <button type="submit" class="colorBTN btn w-100">
-                                        <i class="bi bi-box-arrow-in-right"></i> Entrar
-                                    </button>
-                                </div>
-                                <div class="col-md-6">
-                                    <a href="<?php echo BASE_URL ?>public/cadastro.php" class="btn btn-outline-secondary w-100">
-                                        Criar Conta
-                                    </a>
-                                </div>
-                            </div>
-                        </form>
-                    </div>
+            <?php if ($semUsuarios): ?>
+                <div class="alert alert-info mt-4 mb-0 small">
+                    Nenhum usuário cadastrado ainda.
+                    <a href="<?= url('public/cadastro.php') ?>" class="alert-link">Criar o primeiro acesso</a>.
                 </div>
-            </div>
-
-        </div>
+            <?php else: ?>
+                <p class="text-body-secondary small mt-4 mb-0 text-center">
+                    Esqueceu a senha ou precisa de acesso? Fale com o gerente.
+                </p>
+            <?php endif; ?>
+        </section>
     </div>
-
-    <!-- toast de cadastro bem sucedido -->
-    <?php if (!empty($mensagemSucesso)): ?>
-        <div class="toast-container position-fixed top-0 end-0 p-3">
-            <div id="toastSucesso" class="toast" role="alert" aria-live="assertive" aria-atomic="true">
-                <div class="toast-header">
-                    <img src="<?php echo BASE_URL ?>public/assets/img/logonamesa.jpeg" class="rounded me-2" width="20" height="20" alt="logo do sistema">
-                    <strong class="me-auto">NaMesa</strong>
-                    <button type="button" class="btn-close" data-bs-dismiss="toast" aria-label="Fechar"></button>
-                </div>
-                <div class="toast-body">
-                    <?= htmlspecialchars($mensagemSucesso, ENT_QUOTES, 'UTF-8') ?>
-                </div>
-            </div>
-        </div>
-    <?php endif; ?>
-
 </main>
 
-<!-- o footer carrega o bootstrap.bundle.js; este script precisa vir depois dele -->
-<?php
-// rodapé da página
-include("../views/layout/footer.php");
-?>
-
-<script>
-    // espera a página carregar e exibe o toast, se ele existir
-    document.addEventListener('DOMContentLoaded', function () {
-        const toastEl = document.getElementById('toastSucesso');
-        if (toastEl) {
-            new bootstrap.Toast(toastEl, { delay: 4000 }).show();
-        }
-    });
-</script>
+<?php include __DIR__ . "/../views/layout/footer.php"; ?>
