@@ -62,7 +62,9 @@ try {
     }
 } catch (PDOException $e) {
     error_log('Erro ao listar reservas: ' . $e->getMessage());
-    $erro = 'Não foi possível carregar as reservas.';
+    $erro = str_contains($e->getMessage(), 'Unknown column')
+        ? 'Banco desatualizado: faça um backup e rode database/migracao_v2.sql no DBeaver.'
+        : 'Não foi possível carregar as reservas.';
 }
 
 // dados digitados antes de um erro de validação (reabre o modal preenchido)
