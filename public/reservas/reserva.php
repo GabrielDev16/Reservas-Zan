@@ -1,280 +1,369 @@
 <?php
-// arquivo de importação da inicialização do sistema
+// painel de reservas: resumo do dia, lista e modais de criar/editar
 require_once __DIR__ . "/../../src/config/init.php";
-require_once __DIR__ . "/../../src/config/flash.php";
-// cabeçalho da página
+exigirLogin();
 
-include("../../views/layout/header.php");
-include("../../views/layout/navbar.php");
+// ---------- filtros ----------
+// data escolhida (padrão: hoje)
+$data = $_GET['data'] ?? hoje();
+$dataObj = DateTime::createFromFormat('!Y-m-d', $data);
+if (!$dataObj || $dataObj->format('Y-m-d') !== $data) {
+    $data = hoje();
+}
+$anterior = date('Y-m-d', strtotime($data . ' -1 day'));
+$proximo = date('Y-m-d', strtotime($data . ' +1 day'));
+$ehHoje = $data === hoje();
 
-?>
-
-<!-- criando o contador de errors -->
-<?php
-require_once __DIR__ . "/../../src/config/database.php";
+// busca por nome, telefone ou código (procura em todas as datas)
+$busca = trim($_GET['q'] ?? '');
 
 $reservas = [];
-$error = null;
+$resumo = ['ativas' => 0, 'pessoas' => 0, 'checkins' => 0, 'canceladas' => 0];
+$erro = null;
 
 try {
-    $sql = "SELECT id, reservista, telefone, data_reserva, horario, quantidade_pessoas
-            FROM reservas
-            ORDER BY data_reserva, horario";
+    if ($busca !== '') {
+        $digitos = preg_replace('/\D/', '', $busca);
+        $stmt = $pdo->prepare(
+            "SELECT r.*, c.data_hora_checkin
+               FROM reservas r
+               LEFT JOIN checkin c ON c.reserva_id = r.id
+              WHERE r.reservista LIKE ?
+                 OR (? <> '' AND REGEXP_REPLACE(r.telefone, '[^0-9]', '') LIKE ?)
+                 OR r.id = ?
+              ORDER BY r.data_reserva DESC, r.horario
+              LIMIT 100"
+        );
+        $stmt->execute(['%' . $busca . '%', $digitos, '%' . $digitos . '%', idDoCodigo($busca) ?? 0]);
+        $reservas = $stmt->fetchAll();
+    } else {
+        // reservas do dia: ativas primeiro (por horário), canceladas no fim
+        $stmt = $pdo->prepare(
+            "SELECT r.*, c.data_hora_checkin
+               FROM reservas r
+               LEFT JOIN checkin c ON c.reserva_id = r.id
+              WHERE r.data_reserva = ?
+              ORDER BY r.status = 'cancelada', r.horario, r.id"
+        );
+        $stmt->execute([$data]);
+        $reservas = $stmt->fetchAll();
 
-    $stmt = $pdo->query($sql);
-
-    $reservas = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($reservas as $r) {
+            if ($r['status'] === 'cancelada') {
+                $resumo['canceladas']++;
+                continue;
+            }
+            $resumo['ativas']++;
+            $resumo['pessoas'] += (int) $r['quantidade_pessoas'];
+            if ($r['data_hora_checkin']) {
+                $resumo['checkins']++;
+            }
+        }
+    }
 } catch (PDOException $e) {
-    error_log("Erro ao listar as reservas " . $e->getMessage());
-
-    $error = "Não foi possivel carregar as reservas";
+    error_log('Erro ao listar reservas: ' . $e->getMessage());
+    $erro = 'Não foi possível carregar as reservas.';
 }
+
+// dados digitados antes de um erro de validação (reabre o modal preenchido)
+$formAnterior = $_SESSION['form_reserva'] ?? null;
+unset($_SESSION['form_reserva']);
+
+// situação de cada reserva, para o selo colorido
+function situacao(array $r): array
+{
+    if ($r['status'] === 'cancelada') {
+        return ['Cancelada', 'cancelada'];
+    }
+    if ($r['data_hora_checkin']) {
+        return ['Chegou ' . date('H:i', strtotime($r['data_hora_checkin'])), 'presente'];
+    }
+    if ($r['data_reserva'] < hoje()) {
+        return ['Não veio', 'faltou'];
+    }
+    return ['Aguardando', 'aguardando'];
+}
+
+// botões de ação de uma reserva (usado na tabela e nos cards do celular)
+function acoes(array $r): void
+{
+    $id = (int) $r['id'];
+    $cancelada = $r['status'] === 'cancelada';
+    $podeCheckin = !$cancelada && !$r['data_hora_checkin'] && $r['data_reserva'] === hoje();
+    // dados da reserva para o modal de edição (lidos pelo app.js)
+    $json = e(json_encode([
+        'id' => $id,
+        'codigo' => codigoReserva($id),
+        'reservista' => $r['reservista'],
+        'telefone' => $r['telefone'],
+        'data_reserva' => $r['data_reserva'],
+        'horario' => horaCurta($r['horario']),
+        'quantidade_pessoas' => (int) $r['quantidade_pessoas'],
+        'observacao' => $r['observacao'] ?? '',
+    ]));
+    ?>
+    <div class="acoes">
+        <?php if ($podeCheckin): ?>
+            <form method="POST" action="<?= url('public/checkin.php') ?>">
+                <?= csrfCampo() ?>
+                <input type="hidden" name="reserva_id" value="<?= $id ?>">
+                <input type="hidden" name="voltar" value="1">
+                <button type="submit" class="btn btn-sm btn-success" title="Confirmar chegada">
+                    <i class="bi bi-person-check"></i><span class="d-lg-none d-xl-inline"> Check-in</span>
+                </button>
+            </form>
+        <?php endif; ?>
+
+        <?php if (!$cancelada): ?>
+            <a href="<?= url('public/comanda.php?id=' . $id) ?>" class="btn btn-sm btn-outline-dark" title="Comanda">
+                <i class="bi bi-receipt"></i><span class="d-lg-none d-xl-inline"> Comanda</span>
+            </a>
+        <?php endif; ?>
+
+        <div class="dropdown">
+            <button class="btn btn-sm btn-light border" type="button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Mais ações">
+                <i class="bi bi-three-dots"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                <li>
+                    <button class="dropdown-item" type="button" data-editar-reserva="<?= $json ?>">
+                        <i class="bi bi-pencil"></i> Editar
+                    </button>
+                </li>
+                <li>
+                    <a class="dropdown-item" href="<?= e(linkWhatsapp($r['telefone'])) ?>" target="_blank" rel="noopener">
+                        <i class="bi bi-whatsapp"></i> Abrir WhatsApp
+                    </a>
+                </li>
+                <li><hr class="dropdown-divider"></li>
+                <li>
+                    <form method="POST" action="<?= url('public/reservas/status.php') ?>"
+                        <?= $cancelada ? '' : 'data-confirmar="Cancelar a reserva de ' . e($r['reservista']) . '?"' ?>>
+                        <?= csrfCampo() ?>
+                        <input type="hidden" name="id" value="<?= $id ?>">
+                        <?php if ($cancelada): ?>
+                            <button class="dropdown-item" type="submit" name="acao" value="reativar">
+                                <i class="bi bi-arrow-counterclockwise"></i> Reativar
+                            </button>
+                        <?php else: ?>
+                            <button class="dropdown-item text-danger" type="submit" name="acao" value="cancelar">
+                                <i class="bi bi-x-circle"></i> Cancelar reserva
+                            </button>
+                        <?php endif; ?>
+                    </form>
+                </li>
+            </ul>
+        </div>
+    </div>
+<?php
+}
+
+$titulo = 'Reservas';
+$menu = 'reservas';
+include __DIR__ . "/../../views/layout/header.php";
 ?>
 
-<?php $flash = getFlash(); ?>
+<main class="container-xl py-4">
 
-<?php if ($flash): ?>
-    <div class="alert alert-<?= $flash['tipo'] ?> alert-dismissible fade show" role="alert">
-        <?= $flash['mensagem'] ?>
+    <!-- cabeçalho da página -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h1 class="h3 mb-0">Painel de reservas</h1>
+            <p class="text-body-secondary mb-0">
+                <?= $busca !== '' ? 'Resultados da busca' : ucfirst(dataPorExtenso($data)) . ($ehHoje ? ' · hoje' : '') ?>
+            </p>
+        </div>
+        <div class="d-flex gap-2 w-100 w-sm-auto">
+            <a href="<?= url('public/checkin.php') ?>" class="btn btn-outline-dark flex-fill">
+                <i class="bi bi-person-check"></i> Check-in
+            </a>
+            <button type="button" class="btn btn-primary flex-fill" data-bs-toggle="modal" data-bs-target="#modalNova">
+                <i class="bi bi-plus-lg"></i> Nova reserva
+            </button>
+        </div>
     </div>
-<?php endif; ?>
 
-<body class="bgColor">
-    <!-- conteudo principal da página -->
-    <main class="container ">
+    <!-- filtros: navegação por dia + busca -->
+    <div class="card painel mb-4">
+        <div class="card-body d-flex flex-column flex-md-row gap-2 align-items-md-center">
+            <form method="GET" action="" class="d-flex gap-2 align-items-center">
+                <a href="?data=<?= $anterior ?>" class="btn btn-light border" aria-label="Dia anterior"><i class="bi bi-chevron-left"></i></a>
+                <input type="date" name="data" value="<?= e($data) ?>" class="form-control" style="max-width: 180px"
+                    onchange="this.form.submit()" aria-label="Escolher data">
+                <a href="?data=<?= $proximo ?>" class="btn btn-light border" aria-label="Próximo dia"><i class="bi bi-chevron-right"></i></a>
+                <?php if (!$ehHoje || $busca !== ''): ?>
+                    <a href="?" class="btn btn-link text-decoration-none">Hoje</a>
+                <?php endif; ?>
+            </form>
 
-
-        <!-- Modal criar reserva -->
-        <div class="modal fade" id="staticBackdrop" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="staticBackdropLabel" aria-hidden="true">
-            <div class="modal-dialog">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <h1 class="modal-title fs-5" id="staticBackdropLabel">Cadastro de Reserva</h1>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                    </div>
-                    <div class="modal-body">
-                        <form method="POST" action="nova.php">
-                            <div class="mb-3">
-                                <label for="cliente" class="form-label">Cliente</label>
-                                <input type="text" class="form-control" id="cliente" aria-describedby="emailHelp" name="reservista" required>
-
-                            </div>
-                            <div class="mb-3">
-                                <label for="telefone" class="form-label">WhatsApp</label>
-                                <input type="tel" class="form-control" id="telefone" name="telefone" required>
-                            </div>
-                            <div class="mb-3 d-flex gap-1">
-                                <div class="date-form w-50">
-                                    <label for="data" class="form-label">Data:</label>
-                                    <input type="date" class="form-control" id="data" name="data_reserva" required>
-                                </div>
-
-                                <div class="time-form w-50">
-                                    <label for="horario" class="form-label">Horario:</label>
-                                    <input type="time" class="form-control" id="horario" name="horario" required>
-                                </div>
-                            </div>
-                            <div class="mb-3">
-                                <label for="pessoas" class="form-label">Pessoas:</label>
-                                <input type="number" class="form-control" id="pessoas" name="quantidade_pessoas" required>
-                            </div>
-
-                            <div class="modal-footer">
-                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
-                                <button type="submit" class="btn btn-primary">Cadastrar Reserva</button>
-                            </div>
-                        </form>
-                    </div>
-
+            <form method="GET" action="" class="ms-md-auto flex-grow-1" style="max-width: 420px">
+                <div class="input-group">
+                    <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                    <input type="search" name="q" value="<?= e($busca) ?>" class="form-control"
+                        placeholder="Buscar nome, telefone ou código">
+                    <?php if ($busca !== ''): ?>
+                        <a href="?" class="btn btn-light border" aria-label="Limpar busca"><i class="bi bi-x-lg"></i></a>
+                    <?php endif; ?>
                 </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- resumo do dia -->
+    <?php if ($busca === ''): ?>
+        <div class="row g-3 mb-4">
+            <?php
+            $cartoes = [
+                ['Reservas', $resumo['ativas'], 'calendar-check', 'primario'],
+                ['Pessoas esperadas', $resumo['pessoas'], 'people', 'azul'],
+                ['Check-ins', $resumo['checkins'] . ($resumo['ativas'] ? ' / ' . $resumo['ativas'] : ''), 'person-check', 'verde'],
+                ['Canceladas', $resumo['canceladas'], 'calendar-x', 'vermelho'],
+            ];
+            foreach ($cartoes as [$rotulo, $valor, $icone, $cor]): ?>
+                <div class="col-6 col-lg-3">
+                    <div class="card painel stat h-100">
+                        <div class="card-body">
+                            <span class="stat-icone stat-<?= $cor ?>"><i class="bi bi-<?= $icone ?>"></i></span>
+                            <div>
+                                <div class="stat-rotulo"><?= $rotulo ?></div>
+                                <div class="stat-valor"><?= e($valor) ?></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
+
+    <!-- lista -->
+    <?php if ($erro): ?>
+        <div class="alert alert-danger"><?= e($erro) ?></div>
+
+    <?php elseif (!$reservas): ?>
+        <div class="card painel">
+            <div class="card-body text-center py-5 vazio">
+                <i class="bi bi-calendar2-x"></i>
+                <p class="mb-3"><?= $busca !== '' ? 'Nenhuma reserva encontrada.' : 'Nenhuma reserva para este dia.' ?></p>
+                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalNova">
+                    <i class="bi bi-plus-lg"></i> Criar reserva
+                </button>
             </div>
         </div>
 
-
-
-
-        <!-- linha do cabeçalho -->
-        <div class="row mt-3">
-            <div class="header-main w-100 d-flex justify-content-between align-items-center">
-
-                <h2>Painel de Reservas</h2>
-                <div class="button-painel ">
-                    <a href="../checkin.php" class="btn btn-light"><i class="bi bi-qr-code-scan"></i> Check-In</a>
-
-                    <!-- Button trigger modal -->
-                    <button type="button" class="btn button-reserva" data-bs-toggle="modal" data-bs-target="#staticBackdrop">
-                        <i class="bi bi-plus-circle"></i> Nova Reserva
-                    </button>
-                </div>
-            </div>
-        </div>
-
-        <!-- linha dos cards -->
-        <div class="row mt-4">
-            <!-- card 01 -->
-            <div class="col-md-3">
-                <div class="card">
-                    <div class="card-body">
-                        <div class="header-card d-flex justify-content-between w-100 align-items-center">
-                            <span class="title-card">Reservas Hoje</span>
-                            <i class="bi bi-calendar"></i>
-                        </div>
-                        <h3 class="number-card"></h3>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-3">
-                <!-- card 02 -->
-
-                <div class="card">
-                    <div class="card-body">
-                        <div class="header-card d-flex justify-content-between w-100 align-items-center">
-                            <span class="title-card">Aviso 30 min antes</span>
-                            <i class="bi bi-bell"></i>
-                        </div>
-                        <h3 class="number-card"></h3>
-                    </div>
-                </div>
-
-            </div>
-            <div class="col-md-3">
-                <!-- card 03 -->
-
-                <div class="card">
-                    <div class="card-body">
-                        <div class="header-card d-flex justify-content-between w-100 align-items-center">
-                            <span class="title-card">Check-In Realizado</span>
-                            <i class="bi bi-person-check-fill"></i>
-                        </div>
-                        <h3 class="number-card"></h3>
-                    </div>
-                </div>
-
-            </div>
-            <div class="col-md-3">
-                <!-- card 04 -->
-
-                <div class="card">
-                    <div class="card-body">
-                        <div class="header-card d-flex justify-content-between w-100 align-items-center">
-                            <span class="title-card">Canceladas</span>
-                            <i class="bi bi-calendar-x"></i>
-                        </div>
-                        <h3 class="number-card"></h3>
-                    </div>
-                </div>
-
-            </div>
-        </div>
-
-
-
-
-        <!-- mensagem de erro ao carregar a tabela -->
-        <?php if ($error): ?>
-            <div class="alert alert-danger" role="alert">
-                <?= htmlspecialchars($error); ?>
-            </div>
-
-        <?php elseif (empty($reservas)): ?>
-            <div class="alert alert-info mt-4" role="alert">
-                Nenhuma Reserva Cadastrada
-            </div>
-
-            <!-- tabela de listagem -->
-        <?php else: ?>
-
-            <div class="border rounded-3 overflow-auto mt-5">
-                <table class="table table-striped mb-0 text-center">
+    <?php else: ?>
+        <!-- tabela (tablet e computador) -->
+        <div class="card painel d-none d-md-block">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 tabela-reservas">
                     <thead>
                         <tr>
-                            <th scope="col">Código</th>
-                            <th scope="col">Cliente</th>
-                            <th scope="col">Telefone</th>
-                            <th scope="col">Data</th>
-                            <th scope="col">Horario</th>
-                            <th scope="col">Quantidade de pessoas</th>
-                            <th scope="col">Ações</th>
+                            <th>Horário</th>
+                            <th>Cliente</th>
+                            <th class="text-center">Pessoas</th>
+                            <?php if ($busca !== ''): ?><th>Data</th><?php endif; ?>
+                            <th>Situação</th>
+                            <th class="text-end">Ações</th>
                         </tr>
                     </thead>
-
                     <tbody>
-                        <?php foreach ($reservas as $r) : ?>
-                            <tr>
-                                <td><?= sprintf("#ZN-%04d", $r['id']) ?></td>
-                                <td><?= htmlspecialchars($r['reservista']) ?></td>
-                                <td><?= htmlspecialchars($r['telefone']) ?></td>
-                                <td><?= date('d/m/y', strtotime($r['data_reserva'])) ?></td>
-                                <td><?= substr($r['horario'], 0, 5) ?>h</td>
-                                <td><?= $r['quantidade_pessoas'] ?> Pessoas</td>
+                        <?php foreach ($reservas as $r):
+                            [$rotulo, $classe] = situacao($r); ?>
+                            <tr class="<?= $r['status'] === 'cancelada' ? 'linha-cancelada' : '' ?>">
+                                <td class="fw-semibold fs-5"><?= horaCurta($r['horario']) ?></td>
                                 <td>
-                                    <div class="button-painel ">
-                                        <button class="btn btn-light" type="button" data-bs-toggle="modal" data-bs-target="#editarReserva" data-id="<?= $r['id'] ?>"> Editar</button>
-                                        <a href="#" class="btn button-reserva">Comanda</a>
+                                    <div class="fw-semibold"><?= e($r['reservista']) ?></div>
+                                    <div class="small text-body-secondary">
+                                        <?= codigoReserva((int) $r['id']) ?> · <?= e(formatarTelefone($r['telefone'])) ?>
                                     </div>
+                                    <?php if (!empty($r['observacao'])): ?>
+                                        <div class="small obs-texto"><i class="bi bi-chat-left-text"></i> <?= e($r['observacao']) ?></div>
+                                    <?php endif; ?>
                                 </td>
+                                <td class="text-center"><span class="pessoas"><i class="bi bi-people"></i> <?= (int) $r['quantidade_pessoas'] ?></span></td>
+                                <?php if ($busca !== ''): ?><td><?= dataBr($r['data_reserva']) ?></td><?php endif; ?>
+                                <td><span class="selo selo-<?= $classe ?>"><?= e($rotulo) ?></span></td>
+                                <td class="text-end"><?php acoes($r); ?></td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
                 </table>
             </div>
-
-        <?php endif; ?>
-
-        <!-- modal de edição da reserva -->
-        <?php foreach($reservas as $r):?>
-        <div class="modal fade" id="editarReserva" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-labelledby="editarReservaLabel" aria-hidden="true">
-            <div class="modal-dialog">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <h1 class="modal-title fs-5" id="editarReservaLabel">Editar Reserva</h1>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                    </div>
-                    <div class="modal-body">
-                        <form method="POST" action="atualizar.php">
-                            <!-- id da reserva -->
-                            <input type="hidden" value="<?= $r['id'] ?>" name="id">
-
-                            <div class="mb-3">
-                                <label for="edit-cliente" class="form-label">Cliente</label>
-                                <input type="text" class="form-control" id="edit-cliente" aria-describedby="emailHelp" name="reservista" required value="<?= htmlspecialchars($r['reservista']) ?>">
-
-                            </div>
-                            <div class="mb-3">
-                                <label for="edit-telefone" class="form-label">WhatsApp</label>
-                                <input type="tel" class="form-control" id="edit-telefone" name="telefone" required value="<?= htmlspecialchars($r['telefone']) ?>">
-                            </div>
-                            <div class="mb-3 d-flex gap-1">
-                                <div class="date-form w-50">
-                                    <label for="edit-data" class="form-label">Data:</label>
-                                    <input type="date" class="form-control" id="edit-data" name="data_reserva" required value="<?= htmlspecialchars($r['data_reserva']) ?>">
-                                </div>
-
-                                <div class="time-form w-50">
-                                    <label for="edit-horario" class="form-label">Horario:</label>
-                                    <input type="time" class="form-control" id="edit-horario" name="horario" required value="<?= substr($r['horario'], 0, 5) ?>">
-                                </div>
-                            </div>
-                            <div class="mb-3">
-                                <label for="edit-pessoas" class="form-label">Pessoas:</label>
-                                <input type="number" class="form-control" id="edit-pessoas" name="quantidade_pessoas" required value="<?= htmlspecialchars($r['quantidade_pessoas']) ?>">
-                            </div>
-
-                            <div class="modal-footer">
-                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
-                                <button type="submit" class="btn btn-primary">Salvar Alterações</button>
-                            </div>
-                        </form>
-                    </div>
-
-                </div>
-            </div>
         </div>
-        <?php endforeach;?>
 
-    </main>
-</body>
+        <!-- cards (celular) -->
+        <div class="d-md-none d-flex flex-column gap-2">
+            <?php foreach ($reservas as $r):
+                [$rotulo, $classe] = situacao($r); ?>
+                <div class="card painel reserva-card <?= $r['status'] === 'cancelada' ? 'linha-cancelada' : '' ?>">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <div>
+                                <div class="fw-bold fs-4 lh-1"><?= horaCurta($r['horario']) ?></div>
+                                <?php if ($busca !== ''): ?><div class="small text-body-secondary"><?= dataBr($r['data_reserva']) ?></div><?php endif; ?>
+                            </div>
+                            <span class="selo selo-<?= $classe ?>"><?= e($rotulo) ?></span>
+                        </div>
+                        <div class="fw-semibold"><?= e($r['reservista']) ?></div>
+                        <div class="small text-body-secondary mb-2">
+                            <?= codigoReserva((int) $r['id']) ?> · <i class="bi bi-people"></i> <?= (int) $r['quantidade_pessoas'] ?> pessoas
+                        </div>
+                        <?php if (!empty($r['observacao'])): ?>
+                            <div class="small obs-texto mb-2"><i class="bi bi-chat-left-text"></i> <?= e($r['observacao']) ?></div>
+                        <?php endif; ?>
+                        <?php acoes($r); ?>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
+</main>
 
-<?php
-include("../../views/layout/footer.php")
-?>
+<!-- botão flutuante de nova reserva (só no celular) -->
+<button type="button" class="btn btn-primary fab d-md-none" data-bs-toggle="modal" data-bs-target="#modalNova" aria-label="Nova reserva">
+    <i class="bi bi-plus-lg"></i>
+</button>
+
+<!-- modal: nova reserva -->
+<div class="modal fade" id="modalNova" tabindex="-1" aria-labelledby="modalNovaTitulo" aria-hidden="true"
+    data-data-padrao="<?= e(max($data, hoje())) ?>"
+    <?= $formAnterior ? 'data-reabrir="' . e(json_encode($formAnterior)) . '"' : '' ?>>
+    <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down">
+        <form class="modal-content needs-validation" method="POST" action="<?= url('public/reservas/nova.php') ?>" novalidate>
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="modalNovaTitulo"><i class="bi bi-calendar-plus"></i> Nova reserva</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <?= csrfCampo() ?>
+                <?php $p = 'nova'; include __DIR__ . "/../../views/reservas/form.php"; ?>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Salvar reserva</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- modal: editar reserva (um só, preenchido pelo app.js com os dados da linha clicada) -->
+<div class="modal fade" id="modalEditar" tabindex="-1" aria-labelledby="modalEditarTitulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down">
+        <form class="modal-content needs-validation" method="POST" action="<?= url('public/reservas/atualizar.php') ?>" novalidate>
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="modalEditarTitulo"><i class="bi bi-pencil-square"></i> Editar reserva <span data-campo="codigo" class="text-body-secondary"></span></h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <?= csrfCampo() ?>
+                <input type="hidden" name="id">
+                <?php $p = 'edit'; include __DIR__ . "/../../views/reservas/form.php"; ?>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary"><i class="bi bi-check-lg"></i> Salvar alterações</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<?php include __DIR__ . "/../../views/layout/footer.php"; ?>

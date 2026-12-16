@@ -1,81 +1,55 @@
 <?php
+// edita uma reserva (recebe o POST do modal "Editar reserva")
 require_once __DIR__ . "/../../src/config/init.php";
-require_once __DIR__ . "/../../src/config/database.php";
-require_once __DIR__ . "/../../src/config/flash.php";
+exigirLogin();
 
-// 1. só aceita POST
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header('Location: reserva.php');
-    exit;
+    redirecionar('public/reservas/reserva.php');
+}
+exigirCsrf();
+
+// a reserva existe?
+$id = filter_input(INPUT_POST, 'id', FILTER_VALIDATE_INT);
+$stmt = $pdo->prepare("SELECT id, data_reserva FROM reservas WHERE id = ?");
+$stmt->execute([$id ?: 0]);
+$atual = $stmt->fetch();
+
+if (!$atual) {
+    setFlash('danger', 'Reserva não encontrada.');
+    voltar();
 }
 
-// 2. lê os dados
-$id         = filter_input(INPUT_POST, 'id', FILTER_VALIDATE_INT);
-$reservista = trim($_POST['reservista'] ?? '');
-$telefone   = trim($_POST['telefone'] ?? '');
-$data       = trim($_POST['data_reserva'] ?? '');
-$horario    = trim($_POST['horario'] ?? '');
-$quantidade = filter_input(INPUT_POST, 'quantidade_pessoas', FILTER_VALIDATE_INT);
+// passa a data original: editar uma reserva antiga sem mudar a data é permitido
+[$dados, $erros] = validarReserva($_POST, $atual['data_reserva']);
 
-// 3. valida
-$erros = [];
-
-if (!$id) {
-    $erros[] = 'Reserva inválida.';
-}
-if ($reservista === '') {
-    $erros[] = 'O nome é obrigatório.';
-}
-if ($telefone === '') {
-    $erros[] = 'O telefone é obrigatório.';
+if ($erros) {
+    foreach ($erros as $erro) {
+        setFlash('danger', $erro);
+    }
+    voltar();
 }
 
-$dataObj = DateTime::createFromFormat('Y-m-d', $data);
-if (!$dataObj || $dataObj->format('Y-m-d') !== $data) {
-    $erros[] = 'Data inválida.';
-}
-
-$horarioObj = DateTime::createFromFormat('H:i', $horario);
-if (!$horarioObj || $horarioObj->format('H:i') !== $horario) {
-    $erros[] = 'Horário inválido.';
-}
-
-if (!$quantidade || $quantidade < 1) {
-    $erros[] = 'A quantidade de pessoas deve ser maior que zero.';
-}
-
-if (!empty($erros)) {
-    setFlash('danger', implode(' ', $erros));
-    header('Location: reserva.php');
-    exit;
-}
-
-// 4. atualiza no banco
 try {
-    $sql = "UPDATE reservas
-               SET reservista        = :reservista,
-                   telefone          = :telefone,
-                   data_reserva      = :data_reserva,
-                   horario           = :horario,
-                   quantidade_pessoas = :quantidade
-             WHERE id = :id";
-
-    $stmt = $pdo->prepare($sql);
+    $stmt = $pdo->prepare(
+        "UPDATE reservas
+            SET reservista = ?, telefone = ?, data_reserva = ?, horario = ?,
+                quantidade_pessoas = ?, observacao = ?
+          WHERE id = ?"
+    );
     $stmt->execute([
-        ':id'           => $id,
-        ':reservista'   => $reservista,
-        ':telefone'     => $telefone,
-        ':data_reserva' => $data,
-        ':horario'      => $horario,
-        ':quantidade'   => $quantidade,
+        $dados['reservista'],
+        $dados['telefone'],
+        $dados['data_reserva'],
+        $dados['horario'],
+        $dados['quantidade_pessoas'],
+        $dados['observacao'] ?: null,
+        $id,
     ]);
 
-    // 5. sucesso
-    setFlash('success', 'Reserva atualizada com sucesso!');
+    setFlash('success', 'Reserva ' . codigoReserva($id) . ' atualizada.');
 } catch (PDOException $e) {
-    error_log("Erro ao atualizar reserva: " . $e->getMessage());
+    error_log('Erro ao atualizar reserva: ' . $e->getMessage());
     setFlash('danger', 'Não foi possível atualizar a reserva.');
 }
 
-header('Location: reserva.php');
-exit;
+voltar();

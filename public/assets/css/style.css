@@ -1,86 +1,465 @@
-/* arquivo de estilização */
+/* ==================================================================
+   NaMesa · Zan Sushi
+   Estilo do sistema (por cima do Bootstrap 5.3)
+   ================================================================== */
 
-/* ! arquivo de comfiguração */
+/* ---------- cores da marca ---------- */
 :root {
-  --primary-color: #835500;
-  --secondary-color: #7a5828;
-  --tertiary-color: #00658a;
-  --surface-color: #FAEBDD;
-  --white-color: #FFFFFF;
-  --dark-color: #0D0B09;  
+    --zan-primaria: #835500;        /* âmbar/caramelo da marca */
+    --zan-primaria-escura: #684300;
+    --zan-primaria-clara: #f6e7cf;
+    --zan-escuro: #0D0B09;
+    --zan-fundo: #f7f2ec;           /* fundo creme suave */
+    --zan-borda: #e9dfd3;
+    --zan-texto: #221c15;
+
+    /* passa as cores para o Bootstrap */
+    --bs-body-bg: #fff;             /* campos, modais e menus em branco */
+    --bs-body-color: var(--zan-texto);
+    --bs-primary: var(--zan-primaria);
+    --bs-primary-rgb: 131, 85, 0;
+    --bs-link-color: var(--zan-primaria);
+    --bs-link-color-rgb: 131, 85, 0;
+    --bs-link-hover-color: var(--zan-primaria-escura);
+    --bs-link-hover-color-rgb: 104, 67, 0;
+    --bs-border-radius: .6rem;
+    --bs-border-radius-lg: .8rem;
+    --bs-focus-ring-color: rgba(131, 85, 0, .25);
+    --bs-font-sans-serif: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
-.bgColor{
-    background-color: var(--surface-color);
+body {
+    min-height: 100vh;
+    background-color: var(--zan-fundo);
+    -webkit-font-smoothing: antialiased;
 }
 
-.cardBG{
-    background-color: var(--dark-color) !important;
+h1, h2, h3, .h1, .h2, .h3, .h4, .h5 {
+    font-weight: 700;
+    letter-spacing: -.01em;
 }
 
-/* imagem logo da página de login */
-.imgLogoLogin{
-    width: 250px;
-    border-radius: 5%;
-    margin: 0 auto !important;
-}
-
-/* titulo card da imagem logo do login */
-.titleCardIMG, .pCardIMG{
-    color: var(--white-color);
-   
-}
-
-/* ? estilo do botão de entrar no sistema */
-.colorBTN{
-    background-color: var(--primary-color) !important;
-    color: var(--white-color);
+/* ---------- botões ---------- */
+.btn-primary {
+    --bs-btn-bg: var(--zan-primaria);
+    --bs-btn-border-color: var(--zan-primaria);
+    --bs-btn-hover-bg: var(--zan-primaria-escura);
+    --bs-btn-hover-border-color: var(--zan-primaria-escura);
+    --bs-btn-active-bg: var(--zan-primaria-escura);
+    --bs-btn-active-border-color: var(--zan-primaria-escura);
+    --bs-btn-disabled-bg: var(--zan-primaria);
+    --bs-btn-disabled-border-color: var(--zan-primaria);
+    --bs-btn-focus-shadow-rgb: 131, 85, 0;
     font-weight: 600;
-    transition: 0.3s ease-in-out;
 }
 
-.colorBTN:hover{
-    color: #FFFFFF;
-    opacity: 0.8;
+.btn {
+    font-weight: 500;
 }
 
-/* * estilo da navbar */
+.form-control:focus,
+.form-select:focus {
+    border-color: #c79a52;
+    box-shadow: 0 0 0 .25rem var(--bs-focus-ring-color);
+}
 
-.navbar-custom{
-    background-color: var(--dark-color) !important;
-    & a{
-        color: var(--white-color);
-        font-weight: 600;
+.form-check-input:checked {
+    background-color: var(--zan-primaria);
+    border-color: var(--zan-primaria);
+}
+
+/* largura automática a partir do tablet pequeno */
+@media (min-width: 576px) {
+    .w-sm-auto { width: auto !important; }
+}
+
+/* ---------- navbar ---------- */
+.navbar-custom {
+    background-color: var(--zan-escuro);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .15);
+}
+
+.navbar-custom .navbar-brand {
+    font-weight: 700;
+    letter-spacing: .02em;
+}
+
+.navbar-custom .nav-link {
+    color: rgba(255, 255, 255, .75);
+    font-weight: 500;
+    border-radius: .5rem;
+    padding-inline: .75rem !important;
+}
+
+.navbar-custom .nav-link:hover,
+.navbar-custom .nav-link:focus {
+    color: #fff;
+}
+
+.navbar-custom .nav-link.active {
+    color: #fff;
+    background: rgba(255, 255, 255, .08);
+    box-shadow: inset 0 -2px 0 #d49a3a;
+}
+
+.navbar-custom .dropdown-item form,
+.navbar-custom form {
+    margin: 0;
+}
+
+/* menu aberto no celular: um pouco de respiro */
+@media (max-width: 991.98px) {
+    .navbar-custom .navbar-collapse {
+        padding-block: .5rem;
+    }
+    .navbar-custom .nav-link.active {
+        box-shadow: inset 3px 0 0 #d49a3a;
     }
 }
 
-/* estilo do button de cadastrar reserva */
-
-.button-reserva{
-    background-color: var(--primary-color) !important;
-    color: var(--white-color) ;
+/* ---------- cartões ---------- */
+.painel {
+    background: #fff;
+    border: 1px solid var(--zan-borda);
+    border-radius: var(--bs-border-radius-lg);
+    box-shadow: 0 1px 2px rgba(34, 28, 21, .04), 0 4px 16px rgba(34, 28, 21, .04);
 }
 
-.button-reserva:hover{
-    color: var(--white-color);
+/* cartões de resumo do dia */
+.stat .card-body {
+    display: flex;
+    align-items: center;
+    gap: .9rem;
 }
 
-/* titulo dos cards */
-.title-card{
-    font-weight: 600 !important;
+.stat-icone {
+    flex: 0 0 auto;
+    width: 46px;
+    height: 46px;
+    border-radius: .8rem;
+    display: grid;
+    place-items: center;
+    font-size: 1.3rem;
 }
 
-/* cor do icone */
-.bi-calendar, .bi-bell, .bi-person-check-fill, .bi-calendar-x{
-    color: var(--primary-color);
+.stat-primario { background: var(--zan-primaria-clara); color: var(--zan-primaria); }
+.stat-azul     { background: #e3eef6; color: #00658a; }
+.stat-verde    { background: #e2f3e8; color: #1e7b45; }
+.stat-vermelho { background: #fbe5e3; color: #b3362a; }
+
+.stat-rotulo {
+    font-size: .8rem;
+    color: var(--bs-secondary-color);
+    font-weight: 500;
+    line-height: 1.2;
 }
 
-/* numero do card */
-.number-card{
-    font-weight: 500 !important;
+.stat-valor {
+    font-size: 1.6rem;
+    font-weight: 700;
+    line-height: 1.1;
 }
 
-/* cor dos cads */
-.card{
-    background-color: var(--surface-color) !;
+@media (max-width: 575.98px) {
+    .stat .card-body { flex-direction: column; align-items: flex-start; gap: .5rem; padding: .85rem; }
+    .stat-icone { width: 38px; height: 38px; font-size: 1.1rem; }
+    .stat-valor { font-size: 1.35rem; }
+}
+
+/* ---------- tabela de reservas ---------- */
+.tabela-reservas thead th {
+    background: #faf6f1;
+    font-size: .75rem;
+    text-transform: uppercase;
+    letter-spacing: .05em;
+    color: var(--bs-secondary-color);
+    font-weight: 600;
+    border-bottom-color: var(--zan-borda);
+    padding-block: .8rem;
+}
+
+.tabela-reservas td {
+    padding-block: .85rem;
+    border-color: #f1ebe3;
+}
+
+.tabela-reservas th:first-child,
+.tabela-reservas td:first-child { padding-left: 1.25rem; }
+.tabela-reservas th:last-child,
+.tabela-reservas td:last-child { padding-right: 1.25rem; }
+
+.pessoas {
+    display: inline-flex;
+    align-items: center;
+    gap: .3rem;
+    background: #f4efe8;
+    border-radius: 2rem;
+    padding: .2rem .65rem;
+    font-weight: 600;
+    font-size: .9rem;
+}
+
+.obs-texto {
+    color: #7a5828;
+}
+
+/* reserva cancelada: apagada e riscada */
+.linha-cancelada td:not(:last-child),
+.linha-cancelada.reserva-card .card-body > *:not(.acoes):not(.d-flex) {
+    opacity: .55;
+}
+
+.linha-cancelada .fw-semibold {
+    text-decoration: line-through;
+}
+
+/* ---------- selos de situação ---------- */
+.selo {
+    display: inline-block;
+    font-size: .75rem;
+    font-weight: 600;
+    padding: .3rem .6rem;
+    border-radius: 2rem;
+    white-space: nowrap;
+}
+
+.selo-aguardando { background: #fff3d6; color: #8a5a00; }
+.selo-presente   { background: #dcf2e3; color: #1e7b45; }
+.selo-cancelada  { background: #f3e1df; color: #a1342a; }
+.selo-faltou     { background: #ececec; color: #5c5c5c; }
+
+/* ---------- botões de ação ---------- */
+.acoes {
+    display: inline-flex;
+    gap: .35rem;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+}
+
+.acoes form {
+    margin: 0;
+}
+
+/* no celular as ações ocupam a largura do card */
+.reserva-card .acoes {
+    display: flex;
+    justify-content: stretch;
+}
+
+.reserva-card .acoes > form,
+.reserva-card .acoes > a {
+    flex: 1;
+}
+
+.reserva-card .acoes > form .btn,
+.reserva-card .acoes > a {
+    width: 100%;
+    padding-block: .45rem;
+}
+
+/* botão flutuante de nova reserva (celular) */
+.fab {
+    position: fixed;
+    right: 1.1rem;
+    bottom: 1.1rem;
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    font-size: 1.6rem;
+    box-shadow: 0 6px 18px rgba(131, 85, 0, .4);
+    z-index: 1030;
+}
+
+main:has(+ .fab) {
+    padding-bottom: 5.5rem !important;
+}
+
+/* estado vazio */
+.vazio i {
+    font-size: 2.6rem;
+    color: #c9b9a4;
+    display: block;
+    margin-bottom: .5rem;
+}
+
+.vazio p {
+    color: var(--bs-secondary-color);
+}
+
+/* contador de pessoas no formulário */
+.contador input::-webkit-outer-spin-button,
+.contador input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.contador input {
+    -moz-appearance: textfield;
+    font-weight: 600;
+}
+
+/* ---------- check-in ---------- */
+.checkin-card {
+    border: 1px solid var(--zan-borda);
+    border-left: 4px solid #e8b44a;
+    transition: transform .15s ease, box-shadow .15s ease;
+}
+
+.checkin-card:hover {
+    box-shadow: 0 6px 16px rgba(34, 28, 21, .08);
+}
+
+.checkin-card.presente {
+    border-left-color: #2e9a5a;
+    background: #fbfdfb;
+}
+
+/* ---------- login / cadastro ---------- */
+.auth-wrap {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 1.5rem 1rem;
+    background:
+        radial-gradient(circle at 15% 20%, rgba(131, 85, 0, .12), transparent 40%),
+        radial-gradient(circle at 85% 85%, rgba(131, 85, 0, .10), transparent 45%),
+        var(--zan-fundo);
+}
+
+.auth-card {
+    width: 100%;
+    max-width: 920px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background: #fff;
+    border-radius: 1.2rem;
+    overflow: hidden;
+    box-shadow: 0 20px 50px rgba(34, 28, 21, .12);
+}
+
+.auth-card-simples {
+    grid-template-columns: 1fr;
+}
+
+.auth-marca {
+    background: var(--zan-escuro);
+    color: #fff;
+    padding: 3rem 2.5rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    gap: 1.5rem;
+}
+
+.auth-marca p {
+    color: rgba(255, 255, 255, .7);
+}
+
+.auth-logo {
+    width: 100%;
+    max-width: 260px;
+    border-radius: 1rem;
+}
+
+.auth-form {
+    padding: 3rem 2.5rem;
+}
+
+/* celular: a marca vira um cabeçalho compacto em cima do formulário */
+@media (max-width: 767.98px) {
+    .auth-wrap { place-items: start center; padding-top: 1rem; }
+    .auth-card { grid-template-columns: 1fr; }
+    .auth-marca {
+        flex-direction: row;
+        text-align: left;
+        padding: 1.1rem 1.25rem;
+        gap: 1rem;
+    }
+    .auth-logo { width: 64px; border-radius: .6rem; }
+    .auth-form { padding: 1.75rem 1.25rem; }
+}
+
+/* ---------- configurações ---------- */
+.logo-atual {
+    width: 88px;
+    height: 88px;
+    object-fit: contain;
+    border: 1px solid var(--zan-borda);
+    border-radius: .6rem;
+    padding: .25rem;
+    background: #fff;
+    flex: 0 0 auto;
+}
+
+/* ---------- comanda (preview em 80mm) ---------- */
+.area-comanda {
+    background: #ece6de;
+    border-radius: var(--bs-border-radius-lg);
+    padding: 1.25rem .75rem;
+}
+
+.comanda {
+    width: 80mm;
+    max-width: 100%;
+    margin: 0 auto;
+    padding: 5mm 4mm;
+    background: #fff;
+    color: #000;
+    font-family: "Courier New", Courier, monospace;
+    font-size: 12px;
+    line-height: 1.35;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .12);
+}
+
+.comanda .centro { text-align: center; }
+.comanda .linha { display: flex; justify-content: space-between; gap: 1rem; }
+.comanda .grande { font-size: 18px; font-weight: bold; text-align: center; word-break: break-word; }
+.comanda .obs { margin-top: 1mm; word-break: break-word; }
+.comanda hr { border: 0; border-top: 1px dashed #000; margin: 2mm 0; opacity: 1; }
+
+/* simula a impressão térmica: logo em preto e branco */
+.comanda img {
+    filter: grayscale(1) contrast(1.6);
+    display: block;
+    margin: 0 auto 2mm;
+    max-height: 25mm;
+    max-width: 100%;
+}
+
+/* ---------- impressão pelo navegador: só a comanda, em 80mm ---------- */
+@media print {
+    @page {
+        size: 80mm auto;
+        margin: 0;
+    }
+
+    body * {
+        visibility: hidden;
+    }
+
+    .comanda,
+    .comanda * {
+        visibility: visible;
+    }
+
+    body,
+    .area-comanda {
+        background: #fff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    .comanda {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 72mm;
+        box-shadow: none;
+        padding: 0 2mm;
+    }
+
+    .navbar, .toast-container, .nao-imprimir { display: none !important; }
 }

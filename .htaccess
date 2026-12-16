@@ -1,0 +1,12 @@
+# ------------------------------------------------------------------
+# Segurança no Apache (XAMPP e hospedagens comuns)
+# Só a pasta public/ e o index.php podem ser abertos pelo navegador.
+# ------------------------------------------------------------------
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # bloqueia código, configuração, banco e arquivos internos
+    RewriteRule ^(src|views|vendor|database|\.git)(/|$) - [F,L]
+    RewriteRule ^(composer\.(json|lock)|.*\.drawio|.*\.sql|.*\.md)$ - [F,L]
+</IfModule>
