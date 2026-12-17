@@ -1,2 +1,6 @@
 # configuração local (senha do banco de cada ambiente)
 src/config/config.php
+
+# dumps do banco (têm dados de clientes: nunca vão para o Git)
+/*.sql
+/sql/
