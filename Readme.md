@@ -34,7 +34,7 @@ Sistema de reservas do Zan: painel do dia, check-in na recepção e comanda impr
 - `src/config/` configuração, sessão, banco · `src/helpers/` funções, validação, comanda
 - `views/` layout e partes reaproveitadas · `database/` SQL
 
-## arvore
+## Árvore
 
 ```
 NaMesa
